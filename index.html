@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Operational Risk Management Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root{
+    --navy:#1F3864; --blue:#2E5395; --lightblue:#D9E2F3; --grey:#F2F2F2;
+    --green:#3C8C5C; --greenbg:#DCEFE1; --amber:#B8860B; --amberbg:#FFF3CD;
+    --red:#B23B3B; --redbg:#FCE0E0; --text:#1A1A1A; --muted:#5A5A5A;
+  }
+  *{box-sizing:border-box;}
+  body{font-family:Arial,Helvetica,sans-serif;margin:0;background:#F6F7FA;color:var(--text);}
+  header{background:linear-gradient(135deg,var(--navy),var(--blue));color:#fff;padding:28px 36px;}
+  header h1{margin:0 0 4px 0;font-size:24px;}
+  header p{margin:0;font-size:14px;color:#D9E2F3;}
+  nav{display:flex;background:#fff;border-bottom:1px solid #E0E0E0;position:sticky;top:0;z-index:10;overflow-x:auto;}
+  nav button{flex:0 0 auto;padding:14px 20px;border:none;background:none;font-size:14px;font-weight:600;color:var(--muted);cursor:pointer;border-bottom:3px solid transparent;white-space:nowrap;}
+  nav button.active{color:var(--navy);border-bottom-color:var(--navy);}
+  nav button:hover{background:#F2F4F8;}
+  main{padding:28px 36px;max-width:1300px;margin:0 auto;}
+  .tabpanel{display:none;}
+  .tabpanel.active{display:block;animation:fade .25s ease;}
+  @keyframes fade{from{opacity:0;}to{opacity:1;}}
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px;margin-bottom:24px;}
+  .card{background:#fff;border-radius:10px;padding:18px 20px;box-shadow:0 1px 4px rgba(0,0,0,0.08);border-left:4px solid var(--blue);}
+  .card .label{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);margin-bottom:6px;}
+  .card .value{font-size:24px;font-weight:700;color:var(--navy);}
+  .card.red{border-left-color:var(--red);} .card.amber{border-left-color:var(--amber);} .card.green{border-left-color:var(--green);}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:20px;}
+  .grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:20px;}
+  @media(max-width:900px){.grid2,.grid3{grid-template-columns:1fr;}}
+  .panel{background:#fff;border-radius:10px;padding:20px;box-shadow:0 1px 4px rgba(0,0,0,0.08);margin-bottom:20px;}
+  .panel h3{margin:0 0 14px 0;color:var(--navy);font-size:16px;}
+  .panel p.note{font-size:12.5px;color:var(--muted);margin-top:10px;}
+  table{width:100%;border-collapse:collapse;font-size:13px;}
+  th{background:var(--blue);color:#fff;padding:8px 10px;text-align:left;position:sticky;top:0;}
+  td{padding:7px 10px;border-bottom:1px solid #ECECEC;}
+  tr:hover td{background:#F4F7FC;}
+  .badge{display:inline-block;padding:3px 10px;border-radius:12px;font-size:11.5px;font-weight:700;}
+  .badge.Critical{background:var(--redbg);color:var(--red);}
+  .badge.High{background:#FCE9DC;color:#C0541E;}
+  .badge.Medium{background:var(--amberbg);color:var(--amber);}
+  .badge.Low{background:var(--greenbg);color:var(--green);}
+  .badge.Green{background:var(--greenbg);color:var(--green);}
+  .badge.Amber{background:var(--amberbg);color:var(--amber);}
+  .badge.Red{background:var(--redbg);color:var(--red);}
+  .heatcell{text-align:center;font-weight:700;color:#fff;border-radius:4px;padding:6px 4px;font-size:12px;}
+  select,input{font-family:inherit;font-size:13px;padding:6px 10px;border:1px solid #CCC;border-radius:6px;margin-bottom:12px;}
+  .flow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:14px 0;}
+  .flowstep{background:var(--lightblue);color:var(--navy);padding:12px 16px;border-radius:8px;font-weight:700;font-size:13px;text-align:center;min-width:140px;}
+  .arrow{color:var(--blue);font-size:20px;}
+  footer{text-align:center;color:var(--muted);font-size:12px;padding:24px;}
+  canvas{max-height:320px;}
+  .kpi-row{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid #ECECEC;font-size:13.5px;}
+  .kpi-row .v{font-weight:700;color:var(--navy);}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Operational Risk Management Dashboard</h1>
+  <p>RCSA &middot; Loss Event Database &middot; SMA Capital Calculation &middot; KRI Monitoring — Illustrative Commercial Bank, Nigeria</p>
+</header>
+
+<nav id="tabnav">
+  <button data-tab="overview" class="active">Overview</button>
+  <button data-tab="rcsa">RCSA Heatmap</button>
+  <button data-tab="losses">Loss Analytics</button>
+  <button data-tab="sma">SMA Capital</button>
+  <button data-tab="kri">KRI Monitoring</button>
+</nav>
+
+<main>
+
+  <!-- OVERVIEW -->
+  <section class="tabpanel active" id="overview">
+    <div class="cards" id="overview-cards"></div>
+    <div class="grid2">
+      <div class="panel">
+        <h3>Net Loss by Basel Event Type</h3>
+        <canvas id="chartOverviewEt"></canvas>
+      </div>
+      <div class="panel">
+        <h3>Quarterly Net Loss Trend (NGN)</h3>
+        <canvas id="chartOverviewQ"></canvas>
+      </div>
+    </div>
+    <div class="panel">
+      <h3>The Operational Risk Management Cycle</h3>
+      <div class="flow">
+        <div class="flowstep">1. RCSA<br><span style="font-weight:400;font-size:11px;">Identify &amp; rate risk before losses occur</span></div>
+        <div class="arrow">&#8594;</div>
+        <div class="flowstep">2. Loss Event Database<br><span style="font-weight:400;font-size:11px;">Capture what actually happens</span></div>
+        <div class="arrow">&#8594;</div>
+        <div class="flowstep">3. SMA Capital<br><span style="font-weight:400;font-size:11px;">Translate scale &amp; loss history into capital</span></div>
+        <div class="arrow">&#8594;</div>
+        <div class="flowstep">4. KRI Monitoring<br><span style="font-weight:400;font-size:11px;">Forward-looking signals of drift</span></div>
+      </div>
+      <p class="note">All data on this dashboard is synthetic and built for illustrative, portfolio-demonstration purposes — not extracted from any real institution's records. See the companion Excel model and Word report for full methodology and source notes.</p>
+    </div>
+  </section>
+
+  <!-- RCSA -->
+  <section class="tabpanel" id="rcsa">
+    <div class="panel">
+      <h3>RCSA Residual Risk Heatmap — Business Line &times; Basel Event Type</h3>
+      <div id="heatmapWrap" style="overflow-x:auto;"></div>
+      <p class="note">Each cell shows the residual risk score (Inherent Risk &times; (6 &minus; Control Effectiveness) / 5). Colour bands: Low &lt;4 (green), Medium 4&ndash;8.9 (amber), High 9&ndash;14.9 (orange), Critical &ge;15 (red). Blank cells indicate no representative risk was assessed for that combination in this illustrative scope.</p>
+    </div>
+    <div class="panel">
+      <h3>Full RCSA Risk Register</h3>
+      <select id="rcsaFilter">
+        <option value="All">All ratings</option>
+        <option value="Critical">Critical only</option>
+        <option value="High">High only</option>
+        <option value="Medium">Medium only</option>
+        <option value="Low">Low only</option>
+      </select>
+      <div style="max-height:480px;overflow-y:auto;">
+        <table id="rcsaTable">
+          <thead><tr><th>Business Line</th><th>Basel Event Type</th><th>Key Risk / Process</th><th>Likelihood</th><th>Impact</th><th>Inherent</th><th>Control Eff.</th><th>Residual</th><th>Rating</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- LOSS ANALYTICS -->
+  <section class="tabpanel" id="losses">
+    <div class="cards" id="loss-cards"></div>
+    <div class="grid2">
+      <div class="panel">
+        <h3>Event Frequency by Basel Event Type</h3>
+        <canvas id="chartFreqEt"></canvas>
+      </div>
+      <div class="panel">
+        <h3>Net Loss Share by Business Line</h3>
+        <canvas id="chartShareBl"></canvas>
+      </div>
+    </div>
+    <div class="panel">
+      <h3>Quarterly Frequency &amp; Severity Trend</h3>
+      <canvas id="chartQCombo" style="max-height:340px;"></canvas>
+    </div>
+    <div class="panel">
+      <h3>Loss Summary by Basel Event Type</h3>
+      <table id="etTable">
+        <thead><tr><th>Event Type</th><th>Frequency</th><th>Gross Loss (NGN)</th><th>Net Loss (NGN)</th><th>Avg Severity (NGN)</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- SMA -->
+  <section class="tabpanel" id="sma">
+    <div class="cards" id="sma-cards"></div>
+    <div class="grid2">
+      <div class="panel">
+        <h3>Business Indicator (BI) Composition (NGN '000)</h3>
+        <canvas id="chartBi"></canvas>
+      </div>
+      <div class="panel">
+        <h3>Business Indicator Component (BIC) by Bucket (NGN '000)</h3>
+        <canvas id="chartBic"></canvas>
+      </div>
+    </div>
+    <div class="panel">
+      <h3>SMA Calculation Cascade</h3>
+      <div class="flow">
+        <div class="flowstep">BI<br><span id="smaBi" style="font-weight:400;font-size:11px;"></span></div>
+        <div class="arrow">&#8594;</div>
+        <div class="flowstep">BIC<br><span id="smaBic" style="font-weight:400;font-size:11px;"></span></div>
+        <div class="arrow">&times;</div>
+        <div class="flowstep">ILM<br><span id="smaIlm" style="font-weight:400;font-size:11px;"></span></div>
+        <div class="arrow">=</div>
+        <div class="flowstep" style="background:var(--navy);color:#fff;">ORC<br><span id="smaOrc" style="font-weight:400;font-size:11px;"></span></div>
+      </div>
+      <div class="kpi-row"><span>Operational Risk RWA equivalent (ORC &times; 12.5)</span><span class="v" id="smaRwa"></span></div>
+      <div class="kpi-row"><span>Minimum capital required at 15% CAR</span><span class="v" id="smaMincap"></span></div>
+      <p class="note">Methodology: Basel III Standardised Measurement Approach (BCBS d424, Dec 2017). BI components and bucket thresholds are illustrative NGN-denominated approximations. ILM proxied from the 3-year synthetic loss database (annualised), floored at 0.8 — replace with a true 10-year average annual loss once available. See the Word report (Section 4) for the full step-by-step derivation.</p>
+    </div>
+  </section>
+
+  <!-- KRI -->
+  <section class="tabpanel" id="kri">
+    <div class="panel">
+      <h3>Current Month Status (Dec-2025)</h3>
+      <table id="kriStatusTable">
+        <thead><tr><th>Key Risk Indicator</th><th>Current Value</th><th>Green (&le;)</th><th>Amber (&le;)</th><th>Status</th><th>Trend</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <div class="panel">
+      <h3>Select KRI to view 24-month trend</h3>
+      <select id="kriSelect"></select>
+      <canvas id="chartKri" style="max-height:320px;"></canvas>
+      <p class="note">Amber breach triggers root-cause review by the business line risk owner within 5 business days; Red breach triggers escalation to the CRO and inclusion in the monthly Risk Committee pack.</p>
+    </div>
+  </section>
+
+</main>
+
+<footer>Operational Risk Management Framework — illustrative portfolio model. All figures synthetic. Prepared by Yusuf Zayyad Aliyu | CircularEnergies / Ethical Risk Advisory (ERA).</footer>
+
+<script>
+const DATA = {"totals":{"events":421,"gross":926718318.85,"recovery":258573956.16,"net":668144362.75},"by_event_type":[{"name":"Internal Fraud","count":15,"gross":133328111.28000002,"net":115722669.09,"avg":7714844.606000001},{"name":"External Fraud","count":120,"gross":276532911.2899999,"net":197062709.71999997,"avg":1642189.2476666665},{"name":"Employment Practices & Workplace Safety","count":27,"gross":48690387.11,"net":32913371.200000007,"avg":1219013.7481481484},{"name":"Clients, Products & Business Practices","count":34,"gross":143306364.57,"net":94347111.40999998,"avg":2774915.0414705877},{"name":"Damage to Physical Assets","count":8,"gross":51353381.67,"net":34487356.37,"avg":4310919.54625},{"name":"Business Disruption & System Failures","count":53,"gross":138264707.65000004,"net":98185935.01,"avg":1852564.8115094341},{"name":"Execution, Delivery & Process Management","count":164,"gross":135242455.27999997,"net":95425209.95,"avg":581861.0362804878}],"by_business_line":[{"name":"Retail Banking","count":114,"net":225403625.73},{"name":"Corporate/Commercial Banking","count":76,"net":82020836.49000002},{"name":"Treasury & Markets","count":31,"net":59183467.53},{"name":"Payments & Cards","count":89,"net":148234041.23999995},{"name":"IT & Digital Channels","count":41,"net":57213395.55000002},{"name":"Branch Operations","count":55,"net":81155558.92},{"name":"Trade Finance","count":15,"net":14933437.290000001}],"quarterly_labels":["Q1 2023","Q2 2023","Q3 2023","Q4 2023","Q1 2024","Q2 2024","Q3 2024","Q4 2024","Q1 2025","Q2 2025","Q3 2025","Q4 2025"],"quarterly_net":[49869154.37,81080002.99,54477437.55,50168108.13,43416818.23,40576258.49,63005886.46,43567301.24,70622786.14,75057722.47,50188872.18,46114014.5],"quarterly_count":[30,35,36,32,31,34,32,43,36,48,34,30],"kri_months":["Jan-2024","Feb-2024","Mar-2024","Apr-2024","May-2024","Jun-2024","Jul-2024","Aug-2024","Sep-2024","Oct-2024","Nov-2024","Dec-2024","Jan-2025","Feb-2025","Mar-2025","Apr-2025","May-2025","Jun-2025","Jul-2025","Aug-2025","Sep-2025","Oct-2025","Nov-2025","Dec-2025"],"kri_series":{"System downtime (core banking, hrs/month)":{"values":[2.51,1.26,1.6,1.86,1.19,1.7,1.74,0.73,2.43,2.22,1.52,1.84,2.28,1.86,1.91,1.23,2.47,2.25,2.38,1.34,3.29,2.43,2.15,3.64],"green":2.0,"amber":4.0,"unit":"hrs"},"Failed/reversed transaction rate (%)":{"values":[0.44,0.29,0.42,0.21,0.62,0.45,0.42,0.65,0.33,0.6,0.3,0.48,0.43,0.76,0.8,0.56,0.71,0.6,0.7,0.55,0.44,0.44,0.72,0.95],"green":0.5,"amber":1.0,"unit":"%"},"Card/digital fraud incidents per 10,000 txns":{"values":[3.02,2.44,4.45,3.17,3.12,3.3,3.05,2.97,2.13,3.74,3.32,4.41,3.22,2.05,3.56,5.06,3.45,3.11,2.93,3.1,3.76,3.12,5.32,3.95],"green":3.0,"amber":6.0,"unit":"count"},"Staff turnover in high-risk roles (%, monthly)":{"values":[1.34,1.9,1.94,1.27,1.51,1.69,1.34,0.73,1.72,1.84,1.67,1.15,1.46,1.32,1.46,2.12,2.23,1.91,1.88,1.95,1.7,1.69,1.47,1.74],"green":1.5,"amber":3.0,"unit":"%"},"Customer complaints (operational), count/month":{"values":[108.9,88.84,71.47,70.32,65.23,84.62,85.67,58.95,88.7,73.66,104.4,86.15,110.37,78.53,81.88,91.5,103.64,97.09,70.9,92.94,91.33,85.36,82.88,119.61],"green":80.0,"amber":150.0,"unit":"count"},"Reconciliation breaks outstanding >5 days":{"values":[3.14,2.29,5.7,4.74,4.43,6.47,5.97,5.85,7.32,5.97,4.14,4.85,4.65,6.41,3.73,2.22,6.59,3.61,2.41,7.67,5.44,8.24,6.13,4.98],"green":5.0,"amber":12.0,"unit":"count"},"Cybersecurity incidents detected/month":{"values":[1.63,2.5,2.84,2.3,2.97,1.66,3.44,1.52,3.35,4.4,4.9,5.66,2.13,4.74,5.31,5.13,3.1,4.64,6.31,2.68,4.92,5.69,3.77,5.25],"green":4.0,"amber":9.0,"unit":"count"},"Outstanding audit/RCSA action items overdue":{"values":[2.86,3.48,3.57,5.68,5.22,7.41,3.72,5.44,7.72,7.02,3.35,7.43,5.24,7.07,7.0,8.94,6.83,2.99,4.06,8.36,6.48,9.38,7.75,5.8],"green":6.0,"amber":15.0,"unit":"count"}},"rcsa":[{"bl":"Retail Banking","et":"Internal Fraud","proc":"Teller/staff collusion in cash handling or loan disbursement","like":4,"imp":4,"inherent":16,"ctrl":3,"residual":9.6,"rating":"High"},{"bl":"Retail Banking","et":"External Fraud","proc":"Card skimming and account takeover via SIM swap/phishing","like":5,"imp":4,"inherent":20,"ctrl":2,"residual":16.0,"rating":"Critical"},{"bl":"Retail Banking","et":"Execution, Delivery & Process Management","proc":"Data entry and reconciliation errors in account opening/transactions","like":5,"imp":3,"inherent":15,"ctrl":2,"residual":12.0,"rating":"High"},{"bl":"Retail Banking","et":"Clients, Products & Business Practices","proc":"Mis-selling of loan/savings products; consumer protection breaches","like":3,"imp":4,"inherent":12,"ctrl":2,"residual":9.6,"rating":"High"},{"bl":"Corporate/Commercial Banking","et":"Internal Fraud","proc":"Falsified credit documentation or collateral valuation manipulation","like":3,"imp":5,"inherent":15,"ctrl":3,"residual":9.0,"rating":"High"},{"bl":"Corporate/Commercial Banking","et":"External Fraud","proc":"Cheque forgery and account takeover on corporate accounts","like":3,"imp":4,"inherent":12,"ctrl":2,"residual":9.6,"rating":"High"},{"bl":"Corporate/Commercial Banking","et":"Execution, Delivery & Process Management","proc":"Missed loan covenant monitoring or facility documentation errors","like":3,"imp":3,"inherent":9,"ctrl":2,"residual":7.2,"rating":"Medium"},{"bl":"Treasury & Markets","et":"Execution, Delivery & Process Management","proc":"Failed trade settlement or reconciliation breaks on Nostro/Vostro accounts","like":3,"imp":4,"inherent":12,"ctrl":2,"residual":9.6,"rating":"High"},{"bl":"Treasury & Markets","et":"Business Disruption & System Failures","proc":"Trading/dealing system or market data feed outage","like":2,"imp":5,"inherent":10,"ctrl":2,"residual":8.0,"rating":"Medium"},{"bl":"Treasury & Markets","et":"Employment Practices & Workplace Safety","proc":"Rogue trading / unauthorized position taking","like":2,"imp":5,"inherent":10,"ctrl":2,"residual":8.0,"rating":"Medium"},{"bl":"Payments & Cards","et":"External Fraud","proc":"POS/ATM fraud and card-not-present fraud rings","like":5,"imp":3,"inherent":15,"ctrl":2,"residual":12.0,"rating":"High"},{"bl":"Payments & Cards","et":"Execution, Delivery & Process Management","proc":"Failed/duplicated payment processing and missed regulatory filings","like":4,"imp":3,"inherent":12,"ctrl":2,"residual":9.6,"rating":"High"},{"bl":"Payments & Cards","et":"Business Disruption & System Failures","proc":"Payment switch or NIP/instant payment platform downtime","like":3,"imp":5,"inherent":15,"ctrl":2,"residual":12.0,"rating":"High"},{"bl":"IT & Digital Channels","et":"Business Disruption & System Failures","proc":"Core banking system outage or cyber-attack/ransomware","like":3,"imp":5,"inherent":15,"ctrl":3,"residual":9.0,"rating":"High"},{"bl":"IT & Digital Channels","et":"External Fraud","proc":"Mobile/internet banking account takeover","like":4,"imp":4,"inherent":16,"ctrl":2,"residual":12.8,"rating":"High"},{"bl":"IT & Digital Channels","et":"Execution, Delivery & Process Management","proc":"Data integrity errors from system upgrades/migrations","like":2,"imp":4,"inherent":8,"ctrl":2,"residual":6.4,"rating":"Medium"},{"bl":"Branch Operations","et":"Damage to Physical Assets","proc":"Branch fire, flood or civil unrest damage","like":2,"imp":4,"inherent":8,"ctrl":2,"residual":6.4,"rating":"Medium"},{"bl":"Branch Operations","et":"Internal Fraud","proc":"Cash vault theft or till shortages","like":2,"imp":4,"inherent":8,"ctrl":2,"residual":6.4,"rating":"Medium"},{"bl":"Branch Operations","et":"Employment Practices & Workplace Safety","proc":"Workplace injury or wrongful termination claims","like":2,"imp":3,"inherent":6,"ctrl":2,"residual":4.8,"rating":"Medium"},{"bl":"Trade Finance","et":"Execution, Delivery & Process Management","proc":"Documentary credit discrepancies and missed Incoterm/UCP600 compliance","like":3,"imp":3,"inherent":9,"ctrl":2,"residual":7.2,"rating":"Medium"},{"bl":"Trade Finance","et":"Clients, Products & Business Practices","proc":"Sanctions screening gaps on cross-border trade transactions","like":2,"imp":5,"inherent":10,"ctrl":2,"residual":8.0,"rating":"Medium"}],"sma":{"bi":35333333.33,"bic":6060000,"ilm":0.8196,"orc":4966680.5,"rwa":62083506.3,"mincap":9312525.9,"bi_components":{"ILDC":20500000,"SC":10533333.3,"FC":4300000},"bic_buckets":{"Bucket 1 (0-2.5bn, 12%)":300000,"Bucket 2 (2.5-7.5bn, 15%)":750000,"Bucket 3 (>7.5bn, 18%)":5010000}}};
+
+const NGN = n => 'NGN ' + Math.round(n).toLocaleString('en-NG');
+const NGN0 = n => Math.round(n).toLocaleString('en-NG');
+const pct = n => (n*100).toFixed(1) + '%';
+
+// ---------- TAB NAV ----------
+document.querySelectorAll('#tabnav button').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    document.querySelectorAll('#tabnav button').forEach(b=>b.classList.remove('active'));
+    document.querySelectorAll('.tabpanel').forEach(p=>p.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById(btn.dataset.tab).classList.add('active');
+  });
+});
+
+// ---------- OVERVIEW ----------
+function cardHtml(label, value, cls){
+  return `<div class="card ${cls||''}"><div class="label">${label}</div><div class="value">${value}</div></div>`;
+}
+document.getElementById('overview-cards').innerHTML =
+  cardHtml('Total loss events (FY23-FY25)', DATA.totals.events.toLocaleString()) +
+  cardHtml('Total gross loss', NGN(DATA.totals.gross)) +
+  cardHtml('Total net loss', NGN(DATA.totals.net), 'red') +
+  cardHtml('Recovery rate', pct(DATA.totals.recovery/DATA.totals.gross), 'green') +
+  cardHtml('Operational Risk Capital (ORC)', NGN(DATA.sma.orc*1000)) +
+  cardHtml('Critical/High residual risks', DATA.rcsa.filter(r=>r.rating==='Critical'||r.rating==='High').length + ' of ' + DATA.rcsa.length, 'amber');
+
+new Chart(document.getElementById('chartOverviewEt'), {
+  type:'bar',
+  data:{ labels: DATA.by_event_type.map(d=>d.name),
+    datasets:[{label:'Net Loss (NGN)', data: DATA.by_event_type.map(d=>d.net), backgroundColor:'#2E5395'}]},
+  options:{ indexAxis:'y', plugins:{legend:{display:false}}, scales:{x:{ticks:{callback:v=>NGN0(v)}}} }
+});
+
+new Chart(document.getElementById('chartOverviewQ'), {
+  type:'line',
+  data:{ labels: DATA.quarterly_labels,
+    datasets:[{label:'Net Loss (NGN)', data: DATA.quarterly_net, borderColor:'#1F3864', backgroundColor:'rgba(31,56,100,0.1)', fill:true, tension:.3}]},
+  options:{ plugins:{legend:{display:false}}, scales:{y:{ticks:{callback:v=>NGN0(v)}}} }
+});
+
+// ---------- RCSA HEATMAP ----------
+const bls = [...new Set(DATA.rcsa.map(r=>r.bl))];
+const ets = [...new Set(DATA.rcsa.map(r=>r.et))];
+function ratingColor(rating){
+  return rating==='Critical' ? '#B23B3B' : rating==='High' ? '#D08A3E' : rating==='Medium' ? '#C9A227' : '#3C8C5C';
+}
+let heatHtml = '<table><thead><tr><th>Business Line \\ Event Type</th>' + ets.map(et=>`<th>${et}</th>`).join('') + '</tr></thead><tbody>';
+bls.forEach(bl=>{
+  heatHtml += `<tr><td style="font-weight:700;">${bl}</td>`;
+  ets.forEach(et=>{
+    const match = DATA.rcsa.find(r=>r.bl===bl && r.et===et);
+    if(match){
+      heatHtml += `<td><div class="heatcell" style="background:${ratingColor(match.rating)};" title="${match.proc}">${match.residual}</div></td>`;
+    } else {
+      heatHtml += `<td></td>`;
+    }
+  });
+  heatHtml += '</tr>';
+});
+heatHtml += '</tbody></table>';
+document.getElementById('heatmapWrap').innerHTML = heatHtml;
+
+function renderRcsaTable(filter){
+  const rows = DATA.rcsa.filter(r=> filter==='All' || r.rating===filter);
+  document.querySelector('#rcsaTable tbody').innerHTML = rows.map(r=>
+    `<tr><td>${r.bl}</td><td>${r.et}</td><td>${r.proc}</td><td>${r.like}</td><td>${r.imp}</td><td>${r.inherent}</td><td>${r.ctrl}</td><td>${r.residual}</td><td><span class="badge ${r.rating}">${r.rating}</span></td></tr>`
+  ).join('');
+}
+renderRcsaTable('All');
+document.getElementById('rcsaFilter').addEventListener('change', e=>renderRcsaTable(e.target.value));
+
+// ---------- LOSS ANALYTICS ----------
+document.getElementById('loss-cards').innerHTML =
+  cardHtml('Total events', DATA.totals.events) +
+  cardHtml('Avg net loss / event', NGN(DATA.totals.net/DATA.totals.events)) +
+  cardHtml('Largest event type by net loss', DATA.by_event_type.slice().sort((a,b)=>b.net-a.net)[0].name) +
+  cardHtml('Highest-frequency business line', DATA.by_business_line.slice().sort((a,b)=>b.count-a.count)[0].name);
+
+new Chart(document.getElementById('chartFreqEt'), {
+  type:'bar',
+  data:{ labels: DATA.by_event_type.map(d=>d.name),
+    datasets:[{label:'Event count', data: DATA.by_event_type.map(d=>d.count), backgroundColor:'#5B8DB8'}]},
+  options:{ plugins:{legend:{display:false}}, scales:{x:{ticks:{autoSkip:false,maxRotation:60,minRotation:30,font:{size:10}}}} }
+});
+
+new Chart(document.getElementById('chartShareBl'), {
+  type:'pie',
+  data:{ labels: DATA.by_business_line.map(d=>d.name),
+    datasets:[{data: DATA.by_business_line.map(d=>d.net),
+      backgroundColor:['#1F3864','#2E5395','#5B8DB8','#8FB3D9','#C9A227','#D08A3E','#B23B3B']}]},
+  options:{ plugins:{legend:{position:'bottom', labels:{font:{size:11}}}} }
+});
+
+new Chart(document.getElementById('chartQCombo'), {
+  data:{ labels: DATA.quarterly_labels,
+    datasets:[
+      {type:'bar', label:'Event count', data: DATA.quarterly_count, backgroundColor:'#C9D8EC', yAxisID:'y1'},
+      {type:'line', label:'Net loss (NGN)', data: DATA.quarterly_net, borderColor:'#B23B3B', backgroundColor:'#B23B3B', tension:.3, yAxisID:'y'}
+    ]},
+  options:{ scales:{
+    y:{ position:'left', ticks:{callback:v=>NGN0(v)}, title:{display:true,text:'Net Loss (NGN)'} },
+    y1:{ position:'right', grid:{drawOnChartArea:false}, title:{display:true,text:'Event count'} }
+  }}
+});
+
+document.querySelector('#etTable tbody').innerHTML = DATA.by_event_type.map(d=>
+  `<tr><td>${d.name}</td><td>${d.count}</td><td>${NGN0(d.gross)}</td><td>${NGN0(d.net)}</td><td>${NGN0(d.avg)}</td></tr>`
+).join('');
+
+// ---------- SMA ----------
+document.getElementById('sma-cards').innerHTML =
+  cardHtml('Business Indicator (BI)', NGN(DATA.sma.bi*1000)) +
+  cardHtml('Business Indicator Component (BIC)', NGN(DATA.sma.bic*1000)) +
+  cardHtml('Internal Loss Multiplier (ILM)', DATA.sma.ilm.toFixed(2)) +
+  cardHtml('Operational Risk Capital (ORC)', NGN(DATA.sma.orc*1000), 'red');
+
+new Chart(document.getElementById('chartBi'), {
+  type:'doughnut',
+  data:{ labels:['ILDC (Interest/Lease/Dividend)','SC (Services)','FC (Financial)'],
+    datasets:[{data:[DATA.sma.bi_components.ILDC, DATA.sma.bi_components.SC, DATA.sma.bi_components.FC],
+      backgroundColor:['#1F3864','#2E5395','#8FB3D9']}]},
+  options:{ plugins:{legend:{position:'bottom'}} }
+});
+
+new Chart(document.getElementById('chartBic'), {
+  type:'bar',
+  data:{ labels: Object.keys(DATA.sma.bic_buckets),
+    datasets:[{label:"Marginal BIC (NGN '000)", data: Object.values(DATA.sma.bic_buckets), backgroundColor:'#2E5395'}]},
+  options:{ plugins:{legend:{display:false}} }
+});
+
+document.getElementById('smaBi').textContent = "NGN " + NGN0(DATA.sma.bi*1000) + "'000";
+document.getElementById('smaBic').textContent = "NGN " + NGN0(DATA.sma.bic*1000) + "'000";
+document.getElementById('smaIlm').textContent = DATA.sma.ilm.toFixed(2);
+document.getElementById('smaOrc').textContent = "NGN " + NGN0(DATA.sma.orc*1000) + "'000";
+document.getElementById('smaRwa').textContent = "NGN " + NGN0(DATA.sma.rwa*1000) + "'000";
+document.getElementById('smaMincap').textContent = "NGN " + NGN0(DATA.sma.mincap*1000) + "'000";
+
+// ---------- KRI ----------
+const kriNames = Object.keys(DATA.kri_series);
+function kriStatus(name){
+  const s = DATA.kri_series[name];
+  const cur = s.values[s.values.length-1];
+  const prev = s.values[s.values.length-2];
+  const status = cur > s.amber ? 'Red' : cur > s.green ? 'Amber' : 'Green';
+  const trend = cur > prev ? 'Worsening' : cur < prev ? 'Improving' : 'Stable';
+  return {cur, status, trend};
+}
+document.querySelector('#kriStatusTable tbody').innerHTML = kriNames.map(name=>{
+  const s = DATA.kri_series[name]; const st = kriStatus(name);
+  return `<tr><td>${name}</td><td>${st.cur.toFixed(2)} ${s.unit}</td><td>${s.green}</td><td>${s.amber}</td><td><span class="badge ${st.status}">${st.status}</span></td><td>${st.trend}</td></tr>`;
+}).join('');
+
+const kriSelect = document.getElementById('kriSelect');
+kriSelect.innerHTML = kriNames.map(n=>`<option value="${n}">${n}</option>`).join('');
+let kriChart;
+function renderKriChart(name){
+  const s = DATA.kri_series[name];
+  if(kriChart) kriChart.destroy();
+  kriChart = new Chart(document.getElementById('chartKri'), {
+    type:'line',
+    data:{ labels: DATA.kri_months,
+      datasets:[
+        {label:name, data:s.values, borderColor:'#1F3864', backgroundColor:'rgba(31,56,100,0.08)', fill:true, tension:.3, pointRadius:2},
+        {label:'Green threshold', data: DATA.kri_months.map(()=>s.green), borderColor:'#3C8C5C', borderDash:[6,4], pointRadius:0},
+        {label:'Amber threshold', data: DATA.kri_months.map(()=>s.amber), borderColor:'#B8860B', borderDash:[6,4], pointRadius:0},
+      ]},
+    options:{ plugins:{legend:{position:'bottom'}}, scales:{x:{ticks:{font:{size:10},maxRotation:60,minRotation:45}}} }
+  });
+}
+renderKriChart(kriNames[0]);
+kriSelect.addEventListener('change', e=>renderKriChart(e.target.value));
+</script>
+</body>
+</html>
